@@ -1,0 +1,65 @@
+name: Validate research release
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-validation:
+    name: Integrity, CPU tests and public statistics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CUDA_VISIBLE_DEVICES: "-1"
+      MPLBACKEND: Agg
+      PYTHONUTF8: "1"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out research files without persisting credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            .github/workflows/validate.yml
+      - name: Verify release before installing dependencies
+        run: python scripts/verify_release.py
+      - name: Install CPU-only PyTorch and recorded scientific dependencies
+        run: |
+          python -m pip install --only-binary=:all: torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip check
+          python -c "import torch; print('PyTorch:', torch.__version__); assert torch.version.cuda is None, 'Expected a CPU-only wheel'"
+      - name: Test datasets, degradation and losses
+        run: |
+          python tests/test_dataset.py
+          python tests/test_degradation.py
+          python tests/test_losses.py
+      - name: Test empirical study controls
+        run: python -m unittest discover -s empirical_study/tests -v
+      - name: Reproduce all six public statistical tables
+        run: python scripts/reproduce_statistics.py
+      - name: Verify that checks preserved the research files
+        if: always()
+        run: |
+          python scripts/verify_release.py
+          git diff --exit-code
+          git diff --cached --exit-code

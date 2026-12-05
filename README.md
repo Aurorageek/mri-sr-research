@@ -1,62 +1,126 @@
-# MRI-SR Research
+# Learning from the Image Itself: An Empirical Study of Self-Supervised MRI Super-Resolution
 
-**Learning from the Image Itself: An Empirical Study of Self-Supervised MRI Super-Resolution**
+How much can an MRI reconstruction improve by learning from the image being
+reconstructed? This course research project studies target adaptation,
+pretraining, acquisition modeling, spectral losses and reconstruction efficiency
+through five controlled comparisons on IXI-T1. It is a **SMORE-inspired component
+study**, with a simplified EDSR baseline and a WDSR-B-inspired comparison.
 
-基于 IXI-T1 的自监督 MRI 超分辨率实证研究。比较目标图像自适应、放大倍率、频域损失、采集模型匹配与骨干网络，包含原始 8 例探索实验和来自三个中心的 24 例独立验证。
+**Research complete through Stage 4; manuscript in preparation.**
+[Paper entry](docs/PAPER.md) · [Full research report](empirical_study/reports/EMPIRICAL_STUDY_FINAL_REPORT.md) · [Reproduction](docs/REPRODUCIBILITY.md)
 
-**当前状态：Stage 1–4 已完成。** 独立队列的 432 项评价全部完成；另有 12 个目标、三个预训练来源的敏感性分析。本仓库是研究成果的整理版，实验来源、原始记录及整理范围见[迁移记录](docs/MIGRATION.md)。
+中文说明：本仓库配套英文课程论文，包含 8 例探索实验、24 例独立验证及来源敏感性分析；[中文实验索引](docs/EXPERIMENTS.md)保留完整阶段导航。
 
-## 从这里开始
+## Study overview
 
-| 目的 | 入口 |
-|---|---|
-| 阅读完整研究 | [英文总报告](empirical_study/reports/EMPIRICAL_STUDY_FINAL_REPORT.md) |
-| 查看最新验证结果 | [Stage 4 报告](empirical_study/reports/STAGE4_REPORT.md) · [来源敏感性](empirical_study/reports/SOURCE_SENSITIVITY_REPORT.md) |
-| 按阶段查找协议、结果和图 | [实验索引](docs/EXPERIMENTS.md) |
-| 安装、检查和复现 | [复现指南](docs/REPRODUCIBILITY.md) |
-| 查找早期探索和旧日志 | [历史实验](docs/HISTORY.md) · [训练记录归档](artifacts/README.md) |
+![Four learning strategies: source self-supervision and target reconstruction with Sinc, Frozen, Adapted or Scratch.](empirical_study/figures/fig01_four_learning_strategies.png)
 
-## 主要结果
+*Existing project schematic, not an MRI image.* A low-resolution volume is first
+interpolated onto the reconstruction grid. Frozen uses a source-trained model;
+Adapted updates that model using internal target-image examples; Scratch learns
+from the target with random initialization. Reference images are used for
+evaluation, not as target-training inputs. [Protocol](empirical_study/EXPERIMENT_PROTOCOL.md)
 
-以下数值为新增 24 例验证队列的平均配对 PSNR 差值，单位 dB。完整置信区间、多指标比较和统计检验见报告。
+The **8 original participants** form the exploratory cohort. **24 additional
+participants**, eight from each of three IXI centers, independently validate the
+frozen settings. The **combined 32** provide a descriptive analysis, not a second
+independent validation cohort. Stage 4 completed 432 new-cohort method evaluations
+and a three-source sensitivity supplement on 12 targets.
 
-| 问题 | 对照 | 结果 |
+## Main findings
+
+All estimates below are **mean paired PSNR differences in the 24-person validation
+cohort**, in dB, with 95% participant-bootstrap confidence intervals. Values are
+copied from the [Stage 4 report](empirical_study/reports/STAGE4_REPORT.md).
+
+| Question | Validation result, dB [95% CI] | Interpretation |
 |---|---|---|
-| RQ1：目标自适应 | Adapted − Frozen / Scratch | +0.123 / +0.171 |
-| RQ2：倍率影响 | r=4 与 r=2 的自适应收益之差 | +0.035，95% CI 跨零 |
-| RQ3：频域损失 | Haar / Fourier − L1 | −0.007 / +0.007，95% CI 均跨零 |
-| RQ4：采集模型匹配 | Matched − Legacy，无 / 有层间隙 | +0.250 / +0.494，两组均 24/24 改善 |
-| RQ5：骨干替换 | WDSR − EDSR，无 / 有层间隙 | +0.021 / −0.015；WDSR 时间与显存成本更高 |
+| **RQ1 · Learning strategy** | Adapted − Frozen: **+0.123 [+0.079, +0.162]**; Adapted − Scratch: **+0.171 [+0.123, +0.212]** | Target adaptation and pretrained initialization both help under the controlled target budget. |
+| **RQ2 · Scale** | Change in adaptation benefit, r=4 minus r=2: **+0.035 [−0.025, +0.102]** | The direction of scale dependence remains uncertain. |
+| **RQ3 · Spectral losses** | Haar − L1: **−0.007 [−0.040, +0.025]**; Fourier − L1: **+0.007 [−0.030, +0.047]** | Small, mixed effects; neither interval excludes zero. |
+| **RQ4 · Acquisition matching** | Matched − Legacy: **+0.250 [+0.190, +0.320]** without a gap; **+0.494 [+0.440, +0.552]** with a gap | Matching the known simulated acquisition improves PSNR in **24/24 participants** in each setting. |
+| **RQ5 · Backbone and cost** | WDSR − EDSR: **+0.021 [+0.007, +0.036]** without a gap; **−0.015 [−0.030, +0.001]** with a gap | A small, condition-dependent PSNR change accompanies higher fit/inference time and memory use. |
 
-![独立验证的主要配对效应](empirical_study/figures/stage4/fig02_primary_effects.png)
+See the report for SSIM, HFEN, spectral errors, paired tests, Holm correction and
+timing exclusions. PSNR alone does not establish structural or clinical benefit.
 
-该实现研究 SMORE 启发的自监督方案和受控组件替换，并非完整复现 SMORE 或 ECLARE。数据来自模拟采集；原始 IXI-T1 本身具有各向异性，结果不构成临床验证。
+## Acquisition matching under simulated slice gaps
 
-## 目录
+![RQ4 independent validation, n=24: Matched minus Legacy mean PSNR is +0.250 dB without a gap and +0.494 dB with a gap; 95% confidence intervals are shown.](docs/assets/rq4_matching.png)
 
-```text
-mri-sr-research/
-├── src/                 # MRI 读取、退化、指标、EDSR/WDSR 与自监督数据集
-├── empirical_study/     # 正式研究：脚本、冻结配置、结果表、报告、定量图、测试
-├── scripts/             # 环境检查、数据获取、归档还原、公开结果复核
-├── tests/               # 核心数据与数值模块检查
-├── docs/                # 实验索引、复现指南、历史与迁移说明
-├── artifacts/           # 训练记录压缩包与逐文件 SHA-256 来源清单
-└── requirements.txt     # 实验使用的依赖版本（PyTorch 另行安装）
-```
+Both arms receive the same simulated observation and use the same EDSR backbone.
+Legacy uses the nominal historical pseudo-pair operator; Matched uses the known
+Gaussian acquisition settings. This tests acquisition-model matching, including
+sampling and regridding, rather than blind PSF estimation.
 
-## 快速核验
+*The figure reads the two estimates and intervals directly from the*
+[frozen analysis table](empirical_study/results/stage4_paired_statistics.csv).
+*No estimates were recomputed for this visualization.*
+[Plot source](docs/assets/render_rq4.py) · [Full figure index](empirical_study/reports/STAGE4_FIGURES.md)
 
-从仓库根目录运行。第一条命令仅依赖 Python 标准库；后续命令需要[实验环境](docs/REPRODUCIBILITY.md)。
+## Quick start
+
+### Public reproduction — no MRI or checkpoints
+
+Clone the repository and use Python 3.11 in a dedicated environment. The integrity
+check needs only the standard library. For the remaining checks, install the CPU
+build of the experiment's PyTorch version and the recorded dependencies:
 
 ```bash
+git clone https://github.com/Aurorageek/mri-sr-research.git
+cd mri-sr-research
 python scripts/verify_release.py
+
+python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pip check
+python tests/test_dataset.py
+python tests/test_degradation.py
+python tests/test_losses.py
 python -m unittest discover -s empirical_study/tests -v
 python scripts/reproduce_statistics.py
 ```
 
-原始 MRI、私有受试者映射、重建体积、模型权重和逐次运行输出保留在本地。公开表格可直接复核 Stage 4 主分析；完整训练需要另外准备数据及历史运行依赖，详见复现指南。
+The last command reproduces **six statistical tables** from public participant
+measurements and compares every output field with the recorded tables. The
+existing real-MRI and CUDA-comparison tests explicitly skip when their inputs or
+hardware are absent. [Detailed setup and validation scope](docs/REPRODUCIBILITY.md)
 
-## 数据与出处
+### Full experimental reproduction
 
-数据来自 [IXI Dataset](https://brain-development.org/ixi-dataset/)。数据使用与署名请遵循其发布条款。方法来源与实现差异见[文献审计](empirical_study/reports/STAGE3_LITERATURE.md)。代码的原始提交与文件哈希记录在 [provenance.json](artifacts/provenance.json)；本次整理未新增软件许可证。
+Training and the complete lineage audit additionally require IXI scans, historical
+source checkpoints, frozen acquisition records and the local cohort mapping.
+Some historical commands also read the original Git history. Follow the
+[full-reproduction guide](docs/REPRODUCIBILITY.md#full-experimental-reproduction)
+and stage protocols; the public statistical check is not a replacement for those
+inputs or for retraining.
+
+## Documentation
+
+| Resource | Entry |
+|---|---|
+| Experiment index | [Stages 1–4 and RQ1–RQ5](docs/EXPERIMENTS.md) |
+| Stage 4 results | [Independent validation](empirical_study/reports/STAGE4_REPORT.md) · [Source sensitivity](empirical_study/reports/SOURCE_SENSITIVITY_REPORT.md) |
+| Reproducibility | [Installation, CPU checks and full experiments](docs/REPRODUCIBILITY.md) |
+| Data provenance | [File hashes and migration manifest](artifacts/provenance.json) · [Migration record](docs/MIGRATION.md) |
+| Validation | [Executed checks and remaining release items](docs/VALIDATION.md) · [CI workflow](.github/workflows/validate.yml) |
+| Historical archive | [Early experiments](docs/HISTORY.md) · [Restorable training records](artifacts/README.md) |
+| Paper and references | [Draft manuscript entry](docs/PAPER.md) · [Method literature audit](empirical_study/reports/STAGE3_LITERATURE.md) |
+| Licensing | [Source and license audit — maintainer review required](docs/LICENSE_AUDIT.md) |
+
+## Scope and limitations
+
+- Acquisitions are simulated. The native IXI-T1 references are anisotropic and
+  are not an isotropic clinical ground truth.
+- The known-Gaussian matching experiment and same-grid WDSR block substitution
+  are component comparisons, not complete reproductions of SMORE or ECLARE.
+- Center-specific results are exploratory. These experiments do not establish
+  generalization to real clinical slice profiles or clinical utility.
+
+Data originate from the [IXI Dataset](https://brain-development.org/ixi-dataset/),
+released under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Raw scans, reconstructions, weights and private mappings are not distributed here.
+The code's licensing status is separate: **no repository-wide software license has
+been granted**. The [license audit](docs/LICENSE_AUDIT.md) records the available
+evidence and outstanding ownership questions. This repository and its draft report
+do not represent an accepted or published paper.
