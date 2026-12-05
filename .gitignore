@@ -1,0 +1,44 @@
+# Local data, credentials and environments
+/data/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+*private*map*.json
+.venv/
+venv/
+.conda/
+
+# Runtime output; only curated research tables/plots belong in Git
+/outputs/
+/results/
+/empirical_study/logs/
+/empirical_study/results/checkpoints/
+/empirical_study/results/reconstructions/
+**/tensorboard/
+**/qualitative/
+**/partial/
+*_partial.csv
+*_partial.md
+*.nii
+*.nii.gz
+*.dcm
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+events.out.tfevents.*
+
+# Python / editor / platform files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
